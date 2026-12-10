@@ -29,6 +29,42 @@ const postSchema = new mongoose.Schema(
       enum: ['low', 'medium', 'high', 'critical'],
       default: 'low',
     },
+    poll: {
+      question: {
+        type: String,
+        default: '',
+      },
+      options: [
+        {
+          text: {
+            type: String,
+            required: true,
+          },
+          votes: [
+            {
+              type: mongoose.Schema.Types.ObjectId,
+              ref: 'User',
+            },
+          ],
+        },
+      ],
+    },
+    reports: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+        reason: {
+          type: String,
+          default: 'Inappropriate content',
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     likes: [
       {
         type: mongoose.Schema.Types.ObjectId,

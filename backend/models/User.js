@@ -46,6 +46,46 @@ const userSchema = new mongoose.Schema(
       enum: ['active', 'banned'],
       default: 'active',
     },
+    bannedAt: {
+      type: Date,
+      default: null,
+    },
+    lastSeen: {
+      type: Date,
+      default: null,
+    },
+    blockedUsers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    savedPosts: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Post',
+      },
+    ],
+    savedItems: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'MarketplaceItem',
+      },
+    ],
+    warningsCount: {
+      type: Number,
+      default: 0,
+    },
+    lastWarning: {
+      message: {
+        type: String,
+        default: '',
+      },
+      createdAt: {
+        type: Date,
+        default: null,
+      },
+    },
   },
   {
     timestamps: true,

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { MapPin, X, Save } from 'lucide-react';
+import { MapPin, X, Save, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API from '../api';
 
 const LocationBanner = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateProfile } = useAuth();
   const [show, setShow] = useState(true);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ city: '', area: '', pincode: '' });
@@ -22,7 +22,7 @@ const LocationBanner = () => {
       const { data } = await API.put('/auth/profile', {
         location: { city: form.city, area: form.area, pincode: form.pincode },
       });
-      updateUser(data);
+      updateProfile(data);
       setEditing(false);
     } catch (err) {
       console.error(err);
@@ -32,18 +32,20 @@ const LocationBanner = () => {
   };
 
   return (
-    <div className="location-banner">
+    <div className="location-banner gz-location-banner">
       <div className="location-banner-content">
-        <MapPin size={20} />
-        <div>
-          <strong>Set your location</strong>
-          <p>Add your pincode to see posts from your local community first!</p>
+        <div className="gz-banner-icon-pill">
+          <Sparkles size={18} />
+        </div>
+        <div className="gz-banner-copy">
+          <strong>Pin your block</strong>
+          <p>Drop your pincode to unlock posts &amp; drops near you first.</p>
         </div>
         <div className="location-banner-actions">
           {!editing ? (
             <>
-              <button className="btn btn-primary btn-small" onClick={() => setEditing(true)}>
-                Set Location
+              <button className="btn btn-primary btn-small gz-cta-btn" onClick={() => setEditing(true)}>
+                <MapPin size={14} /> Set Pin
               </button>
               <button className="btn-icon-close" onClick={() => setShow(false)}>
                 <X size={16} />
@@ -70,7 +72,7 @@ const LocationBanner = () => {
                 value={form.area}
                 onChange={(e) => setForm({ ...form, area: e.target.value })}
               />
-              <button type="submit" className="btn btn-primary btn-small" disabled={saving}>
+              <button type="submit" className="btn btn-primary btn-small gz-cta-btn" disabled={saving}>
                 {saving ? <span className="spinner-small"></span> : <><Save size={14} /> Save</>}
               </button>
             </form>

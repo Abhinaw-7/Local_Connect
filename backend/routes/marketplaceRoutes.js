@@ -7,9 +7,13 @@ const {
   updateItemStatus,
   deleteItem,
   getItemsByUser,
+  toggleSaveItem,
+  getSavedItems,
+  reportItem,
 } = require('../controllers/marketplaceController');
 const { protect } = require('../middlewares/authMiddleware');
 
+router.get('/saved', protect, getSavedItems);
 router.get('/user/:id', protect, getItemsByUser);
 
 router.route('/')
@@ -20,5 +24,8 @@ router.route('/:id')
   .get(protect, getItemById)
   .put(protect, updateItemStatus)
   .delete(protect, deleteItem);
+
+router.post('/:id/save', protect, toggleSaveItem);
+router.post('/:id/report', protect, reportItem);
 
 module.exports = router;

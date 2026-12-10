@@ -23,7 +23,10 @@ const protect = async (req, res, next) => {
       }
 
       if (req.user.status === 'banned') {
-        return res.status(403).json({ message: 'User is banned' });
+        return res.status(403).json({
+          message: 'Your account has been banned from LocalConnect.',
+          banned: true,
+        });
       }
 
       next();

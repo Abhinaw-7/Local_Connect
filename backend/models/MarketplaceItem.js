@@ -33,9 +33,29 @@ const marketplaceItemSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['available', 'sold'],
+      enum: ['available', 'reserved', 'sold'],
       default: 'available',
     },
+    negotiable: {
+      type: Boolean,
+      default: false,
+    },
+    reports: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+        reason: {
+          type: String,
+          default: 'Inappropriate listing',
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
   { timestamps: true }
 );

@@ -5,7 +5,10 @@ const Notification = require('../models/Notification');
 // @access  Private
 const getNotifications = async (req, res) => {
   try {
-    const notifications = await Notification.find({ recipient: req.user._id })
+    const notifications = await Notification.find({
+      recipient: req.user._id,
+      type: { $ne: 'message' },
+    })
       .populate('sender', 'name username profilePhoto')
       .sort({ createdAt: -1 });
 

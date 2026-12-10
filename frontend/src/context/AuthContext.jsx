@@ -5,16 +5,44 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(readStoredUser);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const storedUser = JSON.parse(localStorage.getItem('user'));
-    if (storedUser) {
-      setUser(storedUser);
-    }
-    setLoading(false);
+    const syncFreshUser = async () => {
+      const stored = readStoredUser();
+      if (!stored?.token) return;
+      try {
+        const { data } = await API.get('/auth/me');
+        const merged = { ...stored, ...data };
+        localStorage.setItem('user', JSON.stringify(merged));
+        setUser(merged);
+      } catch (err) {
+        if (err?.response?.status === 403 && err?.response?.data?.banned) {
+          localStorage.removeItem('user');
+          setUser(null);
+        }
+        // keep stored session if offline/transient error
+      }
+    };
+    syncFreshUser();
+
+    const handleBanned = () => {
+      localStorage.removeItem('user');
+      setUser(null);
+    };
+    window.addEventListener('localconnect:banned', handleBanned);
+    return () => window.removeEventListener('localconnect:banned', handleBanned);
   }, []);
 
   const login = async (email, password) => {
@@ -37,7 +65,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateProfile = (updatedUser) => {
-    const currentUser = JSON.parse(localStorage.getItem('user'));
+    const currentUser = readStoredUser() || {};
     const newUser = { ...currentUser, ...updatedUser };
     localStorage.setItem('user', JSON.stringify(newUser));
     setUser(newUser);

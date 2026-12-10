@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MapPin, MessageCircle, User as UserIcon } from 'lucide-react';
+import { Search, MapPin, MessageCircle, Users, Zap, Globe, X, Ban, CheckCircle2 } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,14 +9,22 @@ const People = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [scopeFilter, setScopeFilter] = useState('all'); // 'all' | 'block' | 'outside'
+  const [banningId, setBanningId] = useState('');
 
   useEffect(() => {
-    fetchUsers();
+    const timer = setTimeout(() => {
+      fetchUsers(search);
+    }, 220);
+    return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (term = '') => {
+    setLoading(true);
     try {
-      const { data } = await API.get(`/auth/users?search=${search}`);
+      const { data } = await API.get('/auth/users', {
+        params: term.trim() ? { search: term.trim() } : {},
+      });
       setUsers(data);
     } catch (err) {
       console.error(err);
@@ -25,76 +33,194 @@ const People = () => {
     }
   };
 
-  const sortedUsers = [...users].sort((a, b) => {
-    const aIsLocal = a.location?.pincode && a.location.pincode === currentUser?.location?.pincode;
-    const bIsLocal = b.location?.pincode && b.location.pincode === currentUser?.location?.pincode;
-    if (aIsLocal && !bIsLocal) return -1;
-    if (!aIsLocal && bIsLocal) return 1;
+  const handleToggleBan = async (userId) => {
+    if (!userId || banningId) return;
+    setBanningId(userId);
+    try {
+      const { data } = await API.put(`/admin/users/${userId}/ban`);
+      setUsers((prev) =>
+        prev.map((u) => (u._id === userId ? { ...u, status: data.user.status } : u))
+      );
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setBanningId('');
+    }
+  };
+
+  const myPincode = currentUser?.location?.pincode?.trim();
+  const myCity = currentUser?.location?.city?.trim()?.toLowerCase();
+
+  const isSameBlock = (u) => {
+    if (myPincode && u.location?.pincode) {
+      return u.location.pincode.trim() === myPincode;
+    }
+    if (myCity && u.location?.city) {
+      return u.location.city.trim().toLowerCase() === myCity;
+    }
+    return false;
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const local = isSameBlock(u);
+    if (scopeFilter === 'block') return local;
+    if (scopeFilter === 'outside') return !local;
+    return true;
+  });
+
+  const sortedUsers = [...filteredUsers].sort((a, b) => {
+    const aLocal = isSameBlock(a);
+    const bLocal = isSameBlock(b);
+    if (aLocal && !bLocal) return -1;
+    if (!aLocal && bLocal) return 1;
     return 0;
   });
 
   return (
-    <div className="ig-people-page">
-      <div className="ig-people-header">
-        <h2>Explore Community</h2>
-        <div className="ig-search-container">
-          <Search className="ig-search-icon" size={16} />
+    <div className="ig-people-page gz-page-wrap">
+      <div className="gz-page-hero">
+        <div className="gz-hero-text">
+          <span className="gz-kicker-chip">
+            <Globe size={13} /> GLOBAL &amp; LOCAL DIRECTORY
+          </span>
+          <h2>Discover People</h2>
+          <p className="gz-hero-sub">
+            Search anyone inside or outside your block by name, @handle, city, or pincode
+          </p>
+        </div>
+
+        <div className="gz-search-pill">
+          <Search className="gz-search-icon" size={16} />
           <input
             type="text"
-            placeholder="Search neighbors..."
+            placeholder="Name, @handle, city, or pincode..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {search && (
+            <button
+              type="button"
+              className="gz-search-clear"
+              onClick={() => setSearch('')}
+              title="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
 
+      <div className="gz-filter-scroll">
+        {[
+          { id: 'all', label: 'Everyone' },
+          { id: 'block', label: 'My Block' },
+          { id: 'outside', label: 'Outside Block' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`gz-filter-chip ${scopeFilter === tab.id ? 'active' : ''}`}
+            onClick={() => setScopeFilter(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
-        <div className="page-loader"><div className="spinner"></div></div>
+        <div className="page-loader">
+          <div className="spinner"></div>
+        </div>
       ) : sortedUsers.length === 0 ? (
-        <div className="empty-state">
-          <p>No results found for "{search}"</p>
+        <div className="gz-empty-drops">
+          <Users size={38} strokeWidth={1.3} />
+          <h3>No people found</h3>
+          <p>
+            {search
+              ? `No results matched "${search}" in this filter.`
+              : 'No users found in this filter yet.'}
+          </p>
         </div>
       ) : (
-        <div className="ig-user-list">
+        <div className="gz-people-grid">
           {sortedUsers.map((u) => {
-            const isLocal = u.location?.pincode && u.location.pincode === currentUser?.location?.pincode;
+            const isLocal = isSameBlock(u);
+            const handle = u.username || u.name?.toLowerCase().replace(/\s+/g, '_');
+            const locText = [u.location?.area, u.location?.city].filter(Boolean).join(', ');
+
             return (
-              <div key={u._id} className={`ig-user-row ${isLocal ? 'ig-local-neighbor' : ''}`}>
-                <Link to={`/user/${u._id}`} className="ig-user-avatar-link">
-                  <div className={`ig-avatar-ring ${isLocal ? 'neighbor' : ''}`}>
-                    <div className="ig-avatar-small">
-                      {u.profilePhoto && u.profilePhoto !== 'no-photo.jpg' ? (
-                        <img src={u.profilePhoto} alt="" className="ig-avatar-img" />
-                      ) : (
-                        u.name?.charAt(0).toUpperCase()
-                      )}
+              <div key={u._id} className={`gz-person-card ${isLocal ? 'neighbor' : ''}`}>
+                <div className="gz-person-top">
+                  <Link to={`/user/${u._id}`} className="gz-person-avatar-wrap">
+                    <div className={`gz-person-avatar-ring ${isLocal ? 'neighbor' : ''}`}>
+                      <div className="gz-person-avatar">
+                        {u.profilePhoto && u.profilePhoto !== 'no-photo.jpg' ? (
+                          <img src={u.profilePhoto} alt={u.name} />
+                        ) : (
+                          u.name?.charAt(0).toUpperCase()
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </Link>
-                
-                <div className="ig-user-info">
-                  <Link to={`/user/${u._id}`} className="ig-user-name-stack">
-                    <span className="ig-user-username">
-                      @{u.username || u.name.toLowerCase().replace(/\s+/g, '_')}
-                    </span>
-                    <span className="ig-user-fullname">
-                      {u.name} {isLocal && <span className="ig-neighbor-tag">• Neighbor</span>}
-                    </span>
                   </Link>
-                  {u.location?.city && (
-                    <span className="ig-user-subtext">
-                      <MapPin size={10} /> {u.location.city}
+                  {u.status === 'banned' ? (
+                    <span className="gz-banned-pill">
+                      <Ban size={11} /> Banned
+                    </span>
+                  ) : isLocal ? (
+                    <span className="gz-neighbor-pill">
+                      <Zap size={11} /> Neighbor
+                    </span>
+                  ) : (
+                    <span className="gz-outside-pill">
+                      <Globe size={11} /> Out of block
                     </span>
                   )}
                 </div>
 
-                <div className="ig-user-actions">
-                  <Link 
-                    to={`/messages?user=${u._id}&name=${encodeURIComponent(u.name)}&username=${encodeURIComponent(u.username || '')}`} 
-                    className="ig-btn-message"
-                  >
-                    Message
+                <Link to={`/user/${u._id}`} className="gz-person-identity">
+                  <h3>{u.name}</h3>
+                  <span className="gz-person-handle">@{handle}</span>
+                </Link>
+
+                <div className="gz-person-meta">
+                  {locText || u.location?.pincode ? (
+                    <span className="gz-location-chip">
+                      <MapPin size={11} /> {locText || 'Location'}
+                      {u.location?.pincode ? ` · ${u.location.pincode}` : ''}
+                    </span>
+                  ) : (
+                    <span className="gz-location-chip muted">Community Member</span>
+                  )}
+                </div>
+
+                <div className="gz-person-actions">
+                  <Link to={`/user/${u._id}`} className="gz-btn-outline">
+                    Profile
                   </Link>
+                  <Link
+                    to={`/messages?user=${u._id}&name=${encodeURIComponent(u.name)}&username=${encodeURIComponent(u.username || '')}`}
+                    className="gz-btn-solid"
+                  >
+                    <MessageCircle size={14} /> Chat
+                  </Link>
+                  {currentUser?.role === 'admin' && u.role !== 'admin' && (
+                    <button
+                      type="button"
+                      className={`gz-person-ban-btn ${u.status === 'banned' ? 'unban' : 'ban'}`}
+                      disabled={banningId === u._id}
+                      onClick={() => handleToggleBan(u._id)}
+                    >
+                      {u.status === 'banned' ? (
+                        <>
+                          <CheckCircle2 size={14} /> {banningId === u._id ? 'Updating...' : 'Unban User'}
+                        </>
+                      ) : (
+                        <>
+                          <Ban size={14} /> {banningId === u._id ? 'Banning...' : 'Ban from LocalConnect'}
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             );

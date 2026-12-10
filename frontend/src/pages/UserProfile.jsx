@@ -1,18 +1,35 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { 
-  MapPin, Mail, Phone, MessageCircle, Calendar, Shield, ArrowLeft,
-  Grid3X3, Heart, Clock, X, ChevronLeft, ChevronRight, Send, FileText
+import {
+  MapPin,
+  MessageCircle,
+  Shield,
+  ArrowLeft,
+  Grid3X3,
+  Heart,
+  Clock,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Send,
+  Sparkles,
+  Flame,
+  Zap,
+  Share2,
+  Flag,
+  Ban,
+  CheckCircle2,
 } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
+import SharePostModal from '../components/SharePostModal';
 
 const typeColors = {
-  help: '#ef4444',
-  announcement: '#f59e0b',
-  event: '#8b5cf6',
-  question: '#3b82f6',
-  general: '#6366f1',
+  help: '#ff4d6d',
+  announcement: '#ffb703',
+  event: '#a855f7',
+  question: '#38bdf8',
+  general: '#84cc16',
 };
 
 const timeAgo = (date) => {
@@ -26,28 +43,33 @@ const timeAgo = (date) => {
   return `${days}d ago`;
 };
 
-/* ─── Post Modal (Reusable logic from Profile) ─── */
-const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) => {
-  const [likes, setLikes] = useState(post.likes || []);
-  const [comments, setComments] = useState(post.comments || []);
+/* ─── Post Modal ─── */
+const PostModal = ({ post, user, profileRole, onClose, onPrev, onNext, hasPrev, hasNext }) => {
+  const [likes, setLikes] = useState(post?.likes || []);
+  const [comments, setComments] = useState(post?.comments || []);
   const [commentText, setCommentText] = useState('');
   const [liking, setLiking] = useState(false);
   const [commenting, setCommenting] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportedOk, setReportedOk] = useState(false);
 
   const isLiked = likes.includes(user?._id);
 
   useEffect(() => {
-    setLikes(post.likes || []);
-    setComments(post.comments || []);
+    setLikes(post?.likes || []);
+    setComments(post?.comments || []);
     setCommentText('');
-  }, [post._id]);
+  }, [post?._id]);
 
   const handleBackdrop = (e) => {
     if (e.target === e.currentTarget) onClose();
   };
 
   useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape') onClose(); };
+    const handler = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [onClose]);
@@ -56,9 +78,7 @@ const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) =>
     if (liking || !user) return;
     setLiking(true);
     setLikes((prev) =>
-      prev.includes(user._id)
-        ? prev.filter((id) => id !== user._id)
-        : [...prev, user._id]
+      prev.includes(user._id) ? prev.filter((id) => id !== user._id) : [...prev, user._id]
     );
     try {
       const { data } = await API.put(`/posts/${post._id}/like`);
@@ -107,7 +127,10 @@ const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) =>
             <img src={post.images[0]} alt="Post" className="ig-modal-main-img" />
           ) : (
             <div className="ig-modal-no-image">
-              <span className="ig-modal-type-badge" style={{ background: typeColors[post.type] || typeColors.general }}>
+              <span
+                className="ig-modal-type-badge"
+                style={{ background: typeColors[post.type] || typeColors.general }}
+              >
                 {post.type}
               </span>
               <p className="ig-modal-content-preview">{post.content}</p>
@@ -142,7 +165,10 @@ const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) =>
           </div>
 
           <div className="ig-modal-meta">
-            <span className="ig-modal-type-pill" style={{ background: typeColors[post.type] || typeColors.general }}>
+            <span
+              className="ig-modal-type-pill"
+              style={{ background: typeColors[post.type] || typeColors.general }}
+            >
               {post.type}
             </span>
             <span className="ig-modal-time">
@@ -184,8 +210,16 @@ const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) =>
           </div>
 
           <div className="ig-modal-stats">
-            <button className={`ig-modal-like-btn ${isLiked ? 'liked' : ''}`} onClick={handleLike} disabled={liking}>
-              <Heart size={22} fill={isLiked ? 'var(--accent)' : 'none'} color={isLiked ? 'var(--accent)' : 'currentColor'} />
+            <button
+              className={`ig-modal-like-btn ${isLiked ? 'liked' : ''}`}
+              onClick={handleLike}
+              disabled={liking}
+            >
+              <Heart
+                size={22}
+                fill={isLiked ? 'var(--accent)' : 'none'}
+                color={isLiked ? 'var(--accent)' : 'currentColor'}
+              />
             </button>
             <span className="ig-modal-stat">
               <strong>{likes.length}</strong> {likes.length === 1 ? 'like' : 'likes'}
@@ -194,18 +228,58 @@ const PostModal = ({ post, user, onClose, onPrev, onNext, hasPrev, hasNext }) =>
               <MessageCircle size={16} color="var(--primary-light)" />
               <strong>{comments.length}</strong>
             </span>
+            <button
+              type="button"
+              className="gz-modal-share-btn"
+              onClick={() => setSharing(true)}
+              title="Share to Chat"
+            >
+              <Share2 size={15} /> Share
+            </button>
+            {user?.role !== 'admin' &&
+              post.author?._id !== user?._id &&
+              post.author?.role !== 'admin' &&
+              profileRole !== 'admin' && (
+              <button
+                type="button"
+                className="gz-modal-share-btn"
+                disabled={reporting || reportedOk}
+                onClick={async () => {
+                  setReporting(true);
+                  try {
+                    await API.post(`/posts/${post._id}/report`, { reason: 'Reported from profile' });
+                    setReportedOk(true);
+                  } catch (err) {
+                    console.error(err);
+                  } finally {
+                    setReporting(false);
+                  }
+                }}
+                title="Report Post"
+              >
+                <Flag size={14} /> {reportedOk ? 'Reported' : 'Report'}
+              </button>
+            )}
           </div>
+
+          {sharing && (
+            <SharePostModal post={post} onClose={() => setSharing(false)} />
+          )}
 
           <form className="ig-modal-comment-form" onSubmit={handleComment}>
             <input
               type="text"
               className="ig-modal-comment-input"
-              placeholder="Add a comment…"
+              placeholder="Drop a comment..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               maxLength={300}
             />
-            <button type="submit" className="ig-modal-comment-send" disabled={!commentText.trim() || commenting}>
+            <button
+              type="submit"
+              className="ig-modal-comment-send"
+              disabled={!commentText.trim() || commenting}
+            >
               {commenting ? <span className="spinner-small" /> : <Send size={16} />}
             </button>
           </form>
@@ -224,6 +298,20 @@ const UserProfile = () => {
   const [loading, setLoading] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [modalIndex, setModalIndex] = useState(null);
+  const [banning, setBanning] = useState(false);
+
+  const handleToggleBan = async () => {
+    if (!profile?._id || banning) return;
+    setBanning(true);
+    try {
+      const { data } = await API.put(`/admin/users/${profile._id}/ban`);
+      setProfile((prev) => (prev ? { ...prev, status: data.user.status } : prev));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setBanning(false);
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -231,7 +319,7 @@ const UserProfile = () => {
       try {
         const { data: userProfile } = await API.get(`/auth/users/${id}`);
         setProfile(userProfile);
-        
+
         setLoadingPosts(true);
         const { data: userPosts } = await API.get(`/posts/user/${id}`);
         setPosts(userPosts);
@@ -247,17 +335,21 @@ const UserProfile = () => {
 
   if (loading) {
     return (
-      <div className="ig-profile-page">
-        <div className="page-loader"><div className="spinner"></div></div>
+      <div className="gz-profile-page">
+        <div className="page-loader">
+          <div className="spinner"></div>
+        </div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="empty-state">
-        <p>User not found.</p>
-        <Link to="/people" className="btn btn-primary">Back to Community</Link>
+      <div className="gz-empty-drops">
+        <p>Neighbor not found.</p>
+        <Link to="/people" className="btn btn-primary gz-cta-btn">
+          Back to Block
+        </Link>
       </div>
     );
   }
@@ -265,18 +357,21 @@ const UserProfile = () => {
   const isOwnProfile = currentUser?._id === profile._id;
   const totalLikes = posts.reduce((s, p) => s + (p.likes?.length || 0), 0);
   const totalComments = posts.reduce((s, p) => s + (p.comments?.length || 0), 0);
+  const memberSince = profile.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString([], { month: 'short', year: 'numeric' })
+    : '2026';
 
   return (
-    <div className="ig-profile-page">
-      <button className="back-link" onClick={() => navigate(-1)} style={{ marginBottom: '16px', background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-        <ArrowLeft size={18} /> Back
+    <div className="gz-profile-page">
+      <button type="button" className="gz-back-pill" onClick={() => navigate(-1)}>
+        <ArrowLeft size={16} /> Back
       </button>
 
-      {/* ── Modal ── */}
       {modalIndex !== null && (
         <PostModal
           post={posts[modalIndex]}
           user={currentUser}
+          profileRole={profile?.role}
           onClose={() => setModalIndex(null)}
           onPrev={() => setModalIndex((i) => Math.max(0, i - 1))}
           onNext={() => setModalIndex((i) => Math.min(posts.length - 1, i + 1))}
@@ -285,112 +380,168 @@ const UserProfile = () => {
         />
       )}
 
-      {/* ── Cover + Avatar ── */}
-      <div className="ig-cover-section">
-        <div className="ig-cover-bg">
-          <div className="ig-cover-gradient" />
+      <section className="gz-hero-card">
+        <div className="gz-banner-mesh">
+          <div className="gz-banner-grid-overlay" />
+          <div className="gz-banner-top-pills">
+            <span className="gz-sticker-pill">
+              <Zap size={12} /> NEIGHBOR PROFILE
+            </span>
+          </div>
         </div>
-        <div className="ig-profile-identity">
-          <div className="ig-avatar-wrapper">
-            <div className="ig-avatar-ring">
-              <div className="ig-avatar-inner">
-                {profile.profilePhoto && profile.profilePhoto !== 'no-photo.jpg' ? (
-                  <img src={profile.profilePhoto} alt="Avatar" className="ig-avatar-img" />
-                ) : (
-                  profile.name?.charAt(0)?.toUpperCase() || '?'
-                )}
-              </div>
+
+        <div className="gz-hero-body">
+          <div className="gz-avatar-cluster">
+            <div className="gz-avatar-frame">
+              {profile.profilePhoto && profile.profilePhoto !== 'no-photo.jpg' ? (
+                <img src={profile.profilePhoto} alt={profile.name} />
+              ) : (
+                <span>{profile.name?.charAt(0)?.toUpperCase() || '?'}</span>
+              )}
             </div>
           </div>
-          <div className="ig-profile-info">
-            <h1 className="ig-username">{profile.name}</h1>
-            <p className="ig-user-handle">
-              {profile.username ? (
-                <span className="ig-handle-text">@{profile.username}</span>
-              ) : (
-                <span className="ig-handle-text ig-handle-missing">No username set</span>
+
+          <div className="gz-identity-col">
+            <div className="gz-name-row">
+              <h1>{profile.name}</h1>
+              <span className={`gz-role-chip ${profile.role === 'admin' ? 'admin' : ''}`}>
+                <Shield size={11} /> {profile.role || 'neighbor'}
+              </span>
+              {profile.status === 'banned' && (
+                <span className="gz-banned-pill">
+                  <Ban size={11} /> Banned
+                </span>
               )}
-            </p>
-            {profile.location?.city && (
-              <p className="ig-user-location">
-                <MapPin size={13} />
-                {profile.location.area ? `${profile.location.area}, ` : ''}{profile.location.city}
-              </p>
-            )}
-            <span className={`ig-role-badge ${profile.role === 'admin' ? 'admin' : ''}`}>
-              <Shield size={11} /> {profile.role || 'user'}
-            </span>
-            {profile.bio && <p className="ig-bio">{profile.bio}</p>}
+            </div>
+
+            <div className="gz-handle-row">
+              {profile.username && (
+                <span className="gz-handle-btn">@{profile.username}</span>
+              )}
+              {profile.location?.city && (
+                <span className="gz-location-chip">
+                  <MapPin size={12} />
+                  {profile.location.area ? `${profile.location.area}, ` : ''}
+                  {profile.location.city}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {!isOwnProfile && (
+            <div className="gz-hero-actions">
+              <Link
+                to={`/messages?user=${profile._id}&name=${encodeURIComponent(profile.name)}&username=${encodeURIComponent(profile.username || '')}`}
+                className="gz-btn-pill primary"
+              >
+                <MessageCircle size={16} /> Ping / DM
+              </Link>
+              {currentUser?.role === 'admin' && profile.role !== 'admin' && (
+                <button
+                  type="button"
+                  className={`gz-btn-pill ${profile.status === 'banned' ? 'ghost' : 'danger'}`}
+                  disabled={banning}
+                  onClick={handleToggleBan}
+                >
+                  {profile.status === 'banned' ? (
+                    <>
+                      <CheckCircle2 size={15} /> {banning ? 'Updating...' : 'Unban User'}
+                    </>
+                  ) : (
+                    <>
+                      <Ban size={15} /> {banning ? 'Banning...' : 'Ban User'}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="gz-bento-grid">
+        <div className="gz-bento-card gz-bio-card">
+          <div className="gz-bento-kicker">
+            <Sparkles size={13} /> ABOUT
+          </div>
+          <p className={`gz-bio-copy ${!profile.bio ? 'empty' : ''}`}>
+            {profile.bio || 'Keeping it mysterious — no bio dropped yet.'}
+          </p>
+          <div className="gz-bio-footer">
+            <span>Joined {memberSince}</span>
+            {profile.location?.pincode && <span>PIN {profile.location.pincode}</span>}
           </div>
         </div>
-      </div>
 
-      {/* ── Stats Bar ── */}
-      <div className="ig-stats-bar">
-        <div className="ig-stat">
-          <span className="ig-stat-value">{posts.length}</span>
-          <span className="ig-stat-label">Posts</span>
+        <div className="gz-bento-card gz-stat-card">
+          <span className="gz-stat-num">{posts.length}</span>
+          <span className="gz-stat-tag">
+            <Grid3X3 size={13} /> Drops
+          </span>
         </div>
-        <div className="ig-stat-divider" />
-        <div className="ig-stat">
-          <span className="ig-stat-value">{totalLikes}</span>
-          <span className="ig-stat-label">Likes</span>
-        </div>
-        <div className="ig-stat-divider" />
-        <div className="ig-stat">
-          <span className="ig-stat-value">{totalComments}</span>
-          <span className="ig-stat-label">Comments</span>
-        </div>
-      </div>
 
-      {/* ── Actions / Tabs Header ── */}
-      <div className="ig-tabs">
-        <div className="ig-tab active">
-          <Grid3X3 size={16} /> {profile.name}'s Posts
+        <div className="gz-bento-card gz-stat-card hype">
+          <span className="gz-stat-num">{totalLikes}</span>
+          <span className="gz-stat-tag">
+            <Flame size={13} /> Hype
+          </span>
         </div>
-        {!isOwnProfile && (
-          <Link 
-            to={`/messages?user=${profile._id}&name=${encodeURIComponent(profile.name)}`}
-            className="ig-tab"
-            style={{ textDecoration: 'none', color: 'inherit' }}
-          >
-            <MessageCircle size={16} /> Send Message
-          </Link>
-        )}
-      </div>
 
-      {/* ── POSTS GRID ── */}
-      <div className="ig-posts-section">
+        <div className="gz-bento-card gz-stat-card" style={{ gridColumn: 'span 2' }}>
+          <span className="gz-stat-num">{totalComments}</span>
+          <span className="gz-stat-tag">
+            <MessageCircle size={13} /> Yaps &amp; Replies
+          </span>
+        </div>
+      </section>
+
+      <div className="gz-posts-wrap">
         {loadingPosts ? (
-          <div className="page-loader"><div className="spinner"></div></div>
+          <div className="page-loader">
+            <div className="spinner"></div>
+          </div>
         ) : posts.length === 0 ? (
-          <div className="ig-empty-posts">
-            <FileText size={48} strokeWidth={1} />
-            <h3>No posts yet</h3>
-            <p>This user hasn't shared anything with the community yet.</p>
+          <div className="gz-empty-drops">
+            <Sparkles size={38} strokeWidth={1.3} />
+            <h3>No drops yet</h3>
+            <p>This neighbor hasn’t shared anything on the block yet.</p>
           </div>
         ) : (
-          <div className="ig-posts-grid">
-            {posts.map((post, idx) => (
-              <div
-                key={post._id}
-                className="ig-post-tile"
-                onClick={() => setModalIndex(idx)}
-              >
-                {post.images && post.images.length > 0 && (
-                  <img src={post.images[0]} alt="" className="ig-post-tile-thumb" />
-                )}
-                <div className="ig-post-tile-bg" />
-                <span className="ig-post-tile-type" style={{ background: typeColors[post.type] || typeColors.general }}>
-                  {post.type}
-                </span>
-                <p className="ig-post-tile-text">{post.content}</p>
-                <div className="ig-post-tile-overlay">
-                  <span><Heart size={16} fill="white" /> {post.likes?.length || 0}</span>
-                  <span><MessageCircle size={16} fill="white" /> {post.comments?.length || 0}</span>
+          <div className="gz-posts-bento">
+            {posts.map((post, idx) => {
+              const hasImage = post.images && post.images.length > 0;
+              const isFeatured = idx === 0 && posts.length >= 3;
+              return (
+                <div
+                  key={post._id}
+                  className={`gz-post-card ${isFeatured ? 'featured' : ''}`}
+                  onClick={() => setModalIndex(idx)}
+                >
+                  {hasImage && <img src={post.images[0]} alt="" className="gz-post-img" />}
+                  <div className={`gz-post-scrim ${hasImage ? 'with-img' : 'text-only'}`} />
+                  <div className="gz-post-top">
+                    <span
+                      className="gz-post-tag"
+                      style={{ background: typeColors[post.type] || typeColors.general }}
+                    >
+                      {post.type}
+                    </span>
+                    <span className="gz-post-time">{timeAgo(post.createdAt)}</span>
+                  </div>
+                  <div className="gz-post-bottom">
+                    <p className="gz-post-caption">{post.content}</p>
+                    <div className="gz-post-metrics">
+                      <span>
+                        <Heart size={14} /> {post.likes?.length || 0}
+                      </span>
+                      <span>
+                        <MessageCircle size={14} /> {post.comments?.length || 0}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

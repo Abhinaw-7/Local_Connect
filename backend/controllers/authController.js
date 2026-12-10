@@ -17,6 +17,12 @@ const registerUser = async (req, res) => {
 
     const userExists = await User.findOne({ $or: [{ email }, { username }] });
     if (userExists) {
+      if (userExists.status === 'banned') {
+        return res.status(403).json({
+          message: 'This account has been banned from LocalConnect.',
+          banned: true,
+        });
+      }
       return res.status(400).json({ message: 'Email or Username already exists' });
     }
 
@@ -35,7 +41,12 @@ const registerUser = async (req, res) => {
         email: user.email,
         username: user.username,
         role: user.role,
+        bio: user.bio,
+        profilePhoto: user.profilePhoto,
         location: user.location,
+        warningsCount: user.warningsCount || 0,
+        lastWarning: user.lastWarning || null,
+        createdAt: user.createdAt,
         token: generateToken(user._id),
       });
     } else {
@@ -56,14 +67,25 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email });
 
     if (user && (await user.comparePassword(password))) {
+      if (user.status === 'banned') {
+        return res.status(403).json({
+          message: 'Your account has been banned from LocalConnect.',
+          banned: true,
+        });
+      }
+
       res.json({
         _id: user._id,
         name: user.name,
         email: user.email,
         username: user.username,
         role: user.role,
+        bio: user.bio,
         profilePhoto: user.profilePhoto,
         location: user.location,
+        warningsCount: user.warningsCount || 0,
+        lastWarning: user.lastWarning || null,
+        createdAt: user.createdAt,
         token: generateToken(user._id),
       });
     } else {
@@ -101,8 +123,12 @@ const updateUserProfile = async (req, res) => {
       user.name = req.body.name || user.name;
       user.email = req.body.email || user.email;
       user.username = req.body.username || user.username;
-      user.bio = req.body.bio || user.bio;
-      user.profilePhoto = req.body.profilePhoto || user.profilePhoto;
+      if (req.body.bio !== undefined) {
+        user.bio = req.body.bio;
+      }
+      if (req.body.profilePhoto !== undefined) {
+        user.profilePhoto = req.body.profilePhoto;
+      }
       
       if (req.body.location) {
         user.location = { ...user.location, ...req.body.location };
@@ -120,8 +146,10 @@ const updateUserProfile = async (req, res) => {
         email: updatedUser.email,
         username: updatedUser.username,
         role: updatedUser.role,
+        bio: updatedUser.bio,
         profilePhoto: updatedUser.profilePhoto,
         location: updatedUser.location,
+        createdAt: updatedUser.createdAt,
         token: generateToken(updatedUser._id),
       });
     } else {
@@ -132,24 +160,33 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
-// @desc    Get all community users (filtered by search)
+// @desc    Get all community users (filtered by search — name, username, city, area, pincode)
 // @route   GET /api/auth/users
 // @access  Private
 const getAllCommunityUsers = async (req, res) => {
   try {
-    const { search } = req.query;
+    const rawSearch = (req.query.search || '').trim().replace(/^@+/, '');
     let query = { _id: { $ne: req.user._id } };
+    if (req.user.role !== 'admin') {
+      query.status = { $ne: 'banned' };
+    }
 
-    if (search) {
+    if (rawSearch) {
+      const escaped = rawSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { username: { $regex: search, $options: 'i' } },
+        { name: regex },
+        { username: regex },
+        { 'location.city': regex },
+        { 'location.area': regex },
+        { 'location.pincode': regex },
       ];
     }
 
     const users = await User.find(query)
-      .select('name username profilePhoto location role')
-      .sort({ 'location.pincode': 1 }); // Sort by proximity (simple)
+      .select('name username profilePhoto location role status warningsCount')
+      .sort({ 'location.pincode': 1, name: 1 })
+      .limit(100);
 
     res.json(users);
   } catch (error) {
