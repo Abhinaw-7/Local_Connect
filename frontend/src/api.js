@@ -1,7 +1,25 @@
 import axios from 'axios';
 
+const isLocalHost = (val = '') =>
+  val.includes('localhost') || val.includes('127.0.0.1');
+
+const resolveApiBaseUrl = () => {
+  const configured = import.meta.env.VITE_API_URL;
+  if (configured && !isLocalHost(configured)) {
+    return configured;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  ) {
+    return '/api';
+  }
+  return configured || 'http://localhost:5000/api';
+};
+
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: resolveApiBaseUrl(),
 });
 
 // Attach token to every request
