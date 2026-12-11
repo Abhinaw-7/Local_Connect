@@ -15,7 +15,7 @@ const resolveApiBaseUrl = () => {
   ) {
     return '/api';
   }
-  return configured || 'http://localhost:5000/api';
+  return configured || 'https://local-connect-5.onrender.com/';
 };
 
 const API = axios.create({
