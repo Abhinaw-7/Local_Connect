@@ -7,24 +7,14 @@ const CallContext = createContext();
 
 export const useCall = () => useContext(CallContext);
 
-const isLocalUrl = (val = '') =>
-  val.includes('localhost') || val.includes('127.0.0.1');
-
 const getSocketUrl = () => {
-  if (import.meta.env.VITE_SOCKET_URL && !isLocalUrl(import.meta.env.VITE_SOCKET_URL)) {
+  if (import.meta.env.VITE_SOCKET_URL) {
     return import.meta.env.VITE_SOCKET_URL;
   }
-  if (import.meta.env.VITE_API_URL && !isLocalUrl(import.meta.env.VITE_API_URL)) {
+  if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '');
   }
-  if (
-    typeof window !== 'undefined' &&
-    window.location.hostname !== 'localhost' &&
-    window.location.hostname !== '127.0.0.1'
-  ) {
-    return window.location.origin;
-  }
-  return import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+  return 'https://local-connect-5.onrender.com';
 };
 
 const ICE_SERVERS = {
