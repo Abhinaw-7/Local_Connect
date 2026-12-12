@@ -22,6 +22,16 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
+// for uptime robot on health
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "OK",
+    message: "Local Connect backend is running",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
+
 // Initialize Socket.io
 const io = new Server(server, {
   cors: {
