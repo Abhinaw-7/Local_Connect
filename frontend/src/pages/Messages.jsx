@@ -339,6 +339,10 @@ const Messages = () => {
 
   useEffect(() => {
     selectedUserRef.current = selectedUser;
+    document.body.classList.toggle('mobile-chat-open', Boolean(selectedUser));
+    return () => {
+      document.body.classList.remove('mobile-chat-open');
+    };
   }, [selectedUser]);
 
   const [sidebarWidth, setSidebarWidth] = useState(() => {

@@ -156,37 +156,110 @@ const Navbar = () => {
     },
   ];
 
+  const mobileBottomLinks = [
+    { to: '/', icon: <Home size={21} />, label: 'Feed' },
+    { to: '/people', icon: <Users size={21} />, label: 'People' },
+    { to: '/marketplace', icon: <ShoppingBag size={21} />, label: 'Market' },
+    {
+      to: '/messages',
+      icon: (
+        <span className="nav-bell-wrap">
+          <MessageCircle size={21} />
+          {unreadMsgCount > 0 && <span className="nav-msg-dot" title={`${unreadMsgCount} unread`} />}
+        </span>
+      ),
+      label: 'Chats',
+    },
+    {
+      to: '/profile',
+      icon:
+        user?.profilePhoto && user.profilePhoto !== 'no-photo.jpg' ? (
+          <img src={user.profilePhoto} alt="" className="nav-avatar mobile-tab-avatar" />
+        ) : (
+          <div className="nav-avatar-placeholder mobile-tab-avatar">
+            {user?.name?.charAt(0)?.toUpperCase()}
+          </div>
+        ),
+      label: 'Profile',
+    },
+  ];
+
   const isActive = (path) => location.pathname === path;
 
   return (
-    <nav className="navbar">
-      <div className="navbar-inner">
-        <Link to="/" className="navbar-brand">
-          <span className="brand-emblem">
-            <Zap size={18} />
-          </span>
-          <span className="brand-wordmark">LocalConnect</span>
-        </Link>
+    <>
+      <nav className="navbar">
+        <div className="navbar-inner">
+          <Link to="/" className="navbar-brand">
+            <span className="brand-emblem">
+              <Zap size={18} />
+            </span>
+            <span className="brand-wordmark">LocalConnect</span>
+          </Link>
 
-        <div className={`navbar-links ${mobileOpen ? 'open' : ''}`}>
-          {navLinks.map((link) => (
+          <div className={`navbar-links ${mobileOpen ? 'open' : ''}`}>
+            {navLinks.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`nav-link ${isActive(link.to) ? 'active' : ''}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                {link.icon}
+                <span className="nav-label">{link.label}</span>
+              </Link>
+            ))}
+          </div>
+
+          <div className="mobile-top-actions">
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin"
+                className={`mobile-top-icon-btn ${isActive('/admin') ? 'active' : ''}`}
+                title="Admin Dashboard"
+              >
+                <span className="nav-bell-wrap">
+                  <Shield size={19} />
+                  {reportCount > 0 && <span className="nav-badge">{reportCount}</span>}
+                </span>
+              </Link>
+            )}
             <Link
-              key={link.to}
-              to={link.to}
-              className={`nav-link ${isActive(link.to) ? 'active' : ''}`}
-              onClick={() => setMobileOpen(false)}
+              to="/notifications"
+              className={`mobile-top-icon-btn ${isActive('/notifications') ? 'active' : ''}`}
+              title="Alerts"
             >
-              {link.icon}
-              <span className="nav-label">{link.label}</span>
+              <span className="nav-bell-wrap">
+                <Bell size={19} />
+                {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
+              </span>
             </Link>
-          ))}
+            <button
+              type="button"
+              className="mobile-toggle"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label="Toggle navigation menu"
+            >
+              {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
         </div>
+      </nav>
 
-        <button className="mobile-toggle" onClick={() => setMobileOpen(!mobileOpen)}>
-          {mobileOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
-      </div>
-    </nav>
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        {mobileBottomLinks.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className={`mobile-bottom-item ${isActive(item.to) ? 'active' : ''}`}
+            onClick={() => setMobileOpen(false)}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 };
 
