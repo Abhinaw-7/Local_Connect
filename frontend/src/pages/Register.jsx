@@ -61,7 +61,7 @@ const Register = () => {
       await register(form.name, form.email, form.password, form.location, form.username);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      setError(err.friendlyMessage || err.response?.data?.message || 'Registration failed');
     } finally {
       setLoading(false);
     }

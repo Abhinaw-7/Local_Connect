@@ -7135,3 +7135,145 @@ input, textarea, select {
   font-size: 0.72rem;
   font-weight: 700;
 }
+
+/* ══ Error Boundary, 404 Page, Service Status & Recovery Banners ══════ */
+.gz-status-screen {
+  min-height: calc(100vh - 90px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.gz-status-card {
+  max-width: 480px;
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 32px 26px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.gz-status-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(139, 92, 246, 0.14);
+  color: var(--primary-light, #a78bfa);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.gz-status-icon.danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.gz-status-card h1,
+.gz-status-card h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.gz-status-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.gz-inline-path {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.gz-status-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.gz-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+  font-size: 0.88rem;
+}
+
+.gz-error-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 200px;
+}
+
+.gz-service-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 18px;
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+  backdrop-filter: blur(12px);
+  color: #fde68a;
+  font-size: 0.85rem;
+}
+
+.gz-service-bar.unavailable,
+.gz-service-bar.offline {
+  background: rgba(239, 68, 68, 0.18);
+  border-bottom-color: rgba(248, 113, 113, 0.4);
+  color: #fecaca;
+}
+
+.gz-service-copy,
+.gz-service-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gz-notif-badge.report {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.notif-icon-report {
+  color: #f87171;
+}
+
+.gz-global-warning-bar.report-alert {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(239, 68, 68, 0.12));
+  border-color: rgba(251, 191, 36, 0.45);
+}

@@ -74,6 +74,7 @@ export const CallProvider = ({ children }) => {
   const [callDuration, setCallDuration] = useState(0);
   const [lastCallMessage, setLastCallMessage] = useState(null);
   const [adminWarning, setAdminWarning] = useState(null);
+  const [reportAlert, setReportAlert] = useState(null);
 
   const socketRef = useRef(null);
   const peerRef = useRef(null);
@@ -102,6 +103,10 @@ export const CallProvider = ({ children }) => {
 
   const clearAdminWarning = useCallback(() => {
     setAdminWarning(null);
+  }, []);
+
+  const clearReportAlert = useCallback(() => {
+    setReportAlert(null);
   }, []);
 
   const clearRingTimeout = useCallback(() => {
@@ -321,6 +326,7 @@ export const CallProvider = ({ children }) => {
       }
       setOnlineUsers([]);
       setAdminWarning(null);
+      setReportAlert(null);
       cleanupCall();
       return undefined;
     }
@@ -429,7 +435,15 @@ export const CallProvider = ({ children }) => {
 
     newSocket.on('admin_warning', (payload) => {
       if (!payload) return;
+      if (payload.recipientId && payload.recipientId !== user._id) return;
       setAdminWarning(payload);
+      window.dispatchEvent(new Event('localconnect:notifications-updated'));
+    });
+
+    newSocket.on('report_alert', (payload) => {
+      if (!payload) return;
+      if (payload.recipientId && payload.recipientId !== user._id) return;
+      setReportAlert(payload);
       window.dispatchEvent(new Event('localconnect:notifications-updated'));
     });
 
@@ -657,6 +671,8 @@ export const CallProvider = ({ children }) => {
         lastCallMessage,
         adminWarning,
         clearAdminWarning,
+        reportAlert,
+        clearReportAlert,
         startCall,
         answerCall,
         rejectCall,

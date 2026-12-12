@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Shield, Flag, Users, Trash2, CheckCircle2, Ban, Search, ShoppingBag } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
+import ErrorBanner from '../components/ErrorBanner';
 
 const Admin = () => {
   const { user } = useAuth();
@@ -12,6 +13,8 @@ const Admin = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [fetchError, setFetchError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -23,6 +26,7 @@ const Admin = () => {
 
   const fetchAdminData = async () => {
     setLoading(true);
+    setFetchError('');
     try {
       const [repRes, usrRes] = await Promise.all([
         API.get('/admin/reports'),
@@ -38,12 +42,14 @@ const Admin = () => {
       setUsers(usrRes.data || []);
     } catch (err) {
       console.error(err);
+      setFetchError(err.friendlyMessage || 'Could not load moderation data. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleDismissReport = async (id, type = 'post') => {
+    setActionError('');
     try {
       await API.put(`/admin/reports/${id}/dismiss`, null, { params: { type } });
       if (type === 'item') {
@@ -54,31 +60,37 @@ const Admin = () => {
       window.dispatchEvent(new Event('localconnect:notifications-updated'));
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Failed to dismiss report.');
     }
   };
 
   const handleDeletePost = async (postId) => {
+    setActionError('');
     try {
       await API.delete(`/posts/${postId}`);
       setReportedPosts((prev) => prev.filter((p) => p._id !== postId));
       window.dispatchEvent(new Event('localconnect:notifications-updated'));
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Failed to remove post.');
     }
   };
 
   const handleDeleteItem = async (itemId) => {
+    setActionError('');
     try {
       await API.delete(`/marketplace/${itemId}`);
       setReportedItems((prev) => prev.filter((i) => i._id !== itemId));
       window.dispatchEvent(new Event('localconnect:notifications-updated'));
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Failed to remove listing.');
     }
   };
 
   const handleToggleBan = async (userId) => {
     if (!userId) return;
+    setActionError('');
     try {
       const { data } = await API.put(`/admin/users/${userId}/ban`);
       const nextStatus = data.user.status;
@@ -104,6 +116,7 @@ const Admin = () => {
       );
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Failed to update ban status.');
     }
   };
 
@@ -157,10 +170,14 @@ const Admin = () => {
         </div>
       </div>
 
+      {actionError && <ErrorBanner message={actionError} />}
+
       {loading ? (
         <div className="page-loader">
           <div className="spinner" />
         </div>
+      ) : fetchError ? (
+        <ErrorBanner message={fetchError} onRetry={fetchAdminData} />
       ) : tab === 'reports' ? (
         totalReports === 0 ? (
           <div className="gz-empty-drops">

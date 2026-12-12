@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import LocationBanner from '../components/LocationBanner';
 import ImageUpload from '../components/ImageUpload';
 import SharePostModal from '../components/SharePostModal';
+import ErrorBanner from '../components/ErrorBanner';
 
 const categories = ['Electronics', 'Furniture', 'Clothing', 'Books', 'Vehicles', 'Services', 'Food', 'Other'];
 
@@ -56,9 +57,12 @@ const Marketplace = () => {
   const [reportItemReason, setReportItemReason] = useState('Scam or misleading listing');
   const [reportingItem, setReportingItem] = useState(false);
   const [reportItemDone, setReportItemDone] = useState(false);
+  const [fetchError, setFetchError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const fetchItems = async (searchTerm = search) => {
     setLoading(true);
+    setFetchError('');
     try {
       const params = {};
       if (filterCat) params.category = filterCat;
@@ -69,6 +73,7 @@ const Marketplace = () => {
       setScopeLocation(data.location || null);
     } catch (err) {
       console.error(err);
+      setFetchError(err.friendlyMessage || 'Could not load marketplace listings. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -84,6 +89,7 @@ const Marketplace = () => {
   const handleCreate = async (e) => {
     e.preventDefault();
     setCreating(true);
+    setActionError('');
     try {
       await API.post('/marketplace', { ...newItem, price: Number(newItem.price) });
       setNewItem({ title: '', description: '', price: '', category: 'Other', negotiable: false, images: [] });
@@ -91,6 +97,7 @@ const Marketplace = () => {
       fetchItems(search);
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Could not create listing. Please try again.');
     } finally {
       setCreating(false);
     }
@@ -141,6 +148,7 @@ const Marketplace = () => {
     try {
       await API.post(`/marketplace/${reportItemTarget._id}/report`, { reason: reportItemReason });
       setReportItemDone(true);
+      window.dispatchEvent(new Event('localconnect:notifications-updated'));
       setTimeout(() => {
         setReportItemTarget(null);
         setReportItemDone(false);
@@ -289,10 +297,14 @@ const Marketplace = () => {
         </div>
       )}
 
+      {actionError && <ErrorBanner message={actionError} />}
+
       {loading ? (
         <div className="page-loader">
           <div className="spinner"></div>
         </div>
+      ) : fetchError ? (
+        <ErrorBanner message={fetchError} onRetry={() => fetchItems(search)} />
       ) : items.length === 0 ? (
         <div className="gz-empty-drops">
           <ShoppingBag size={38} strokeWidth={1.3} />
@@ -377,7 +389,7 @@ const Marketplace = () => {
                     >
                       <Share2 size={13} />
                     </button>
-                    {user?.role !== 'admin' && !isSeller && item.seller?.role !== 'admin' && (
+                    {!isSeller && item.seller?.role !== 'admin' && (
                       <button
                         type="button"
                         className="gz-icon-pill"

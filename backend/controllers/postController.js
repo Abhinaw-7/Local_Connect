@@ -1,7 +1,7 @@
 const Post = require('../models/Post');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
-const { issueAdminRemovalWarning } = require('../utils/moderationWarning');
+const { issueAdminRemovalWarning, issueReportAlert } = require('../utils/moderationWarning');
 
 const POPULATE_POST = [
   { path: 'author', select: 'name username profilePhoto location role' },
@@ -11,7 +11,7 @@ const POPULATE_POST = [
 // @desc    Create a new post
 // @route   POST /api/posts
 // @access  Private
-const createPost = async (req, res) => {
+const createPost = async (req, res, next) => {
   try {
     const { type, content, images, location, urgency, poll } = req.body;
 
@@ -42,14 +42,14 @@ const createPost = async (req, res) => {
     const populated = await newPost.populate(POPULATE_POST);
     res.status(201).json(populated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get nearby posts (local-first with fallback + search)
 // @route   GET /api/posts
 // @access  Private
-const getPosts = async (req, res) => {
+const getPosts = async (req, res, next) => {
   try {
     const { type, pincode, city, area, search } = req.query;
 
@@ -135,14 +135,14 @@ const getPosts = async (req, res) => {
 
     res.json({ posts: allPosts, scope: 'all', location: null });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Update post (author only)
 // @route   PUT /api/posts/:id
 // @access  Private
-const updatePost = async (req, res) => {
+const updatePost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) {
@@ -163,14 +163,14 @@ const updatePost = async (req, res) => {
     const populated = await post.populate(POPULATE_POST);
     res.json(populated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Delete post
 // @route   DELETE /api/posts/:id
 // @access  Private
-const deletePost = async (req, res) => {
+const deletePost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
 
@@ -201,14 +201,14 @@ const deletePost = async (req, res) => {
 
     res.json({ message: 'Post removed', warned: isAdminRemoval });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Like / Unlike post
 // @route   PUT /api/posts/:id/like
 // @access  Private
-const toggleLikePost = async (req, res) => {
+const toggleLikePost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
 
@@ -237,14 +237,14 @@ const toggleLikePost = async (req, res) => {
 
     res.json(post.likes);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Add comment
 // @route   POST /api/posts/:id/comments
 // @access  Private
-const addComment = async (req, res) => {
+const addComment = async (req, res, next) => {
   try {
     const { text } = req.body;
     const post = await Post.findById(req.params.id);
@@ -274,14 +274,14 @@ const addComment = async (req, res) => {
 
     res.status(201).json(post.comments);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Vote on a post poll
 // @route   POST /api/posts/:id/vote
 // @access  Private
-const votePoll = async (req, res) => {
+const votePoll = async (req, res, next) => {
   try {
     const { optionIndex } = req.body;
     const post = await Post.findById(req.params.id);
@@ -309,14 +309,14 @@ const votePoll = async (req, res) => {
     await post.save();
     res.json(post.poll);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Toggle save/bookmark post
 // @route   POST /api/posts/:id/save
 // @access  Private
-const toggleSavePost = async (req, res) => {
+const toggleSavePost = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('savedPosts');
     const postId = req.params.id;
@@ -331,14 +331,14 @@ const toggleSavePost = async (req, res) => {
     await user.save();
     res.json({ saved: !isSaved, savedPosts: user.savedPosts });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get saved posts for current user
 // @route   GET /api/posts/saved
 // @access  Private
-const getSavedPosts = async (req, res) => {
+const getSavedPosts = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('savedPosts');
     const posts = await Post.find({ _id: { $in: user?.savedPosts || [] } })
@@ -346,19 +346,15 @@ const getSavedPosts = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(posts);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Report a post
 // @route   POST /api/posts/:id/report
 // @access  Private
-const reportPost = async (req, res) => {
+const reportPost = async (req, res, next) => {
   try {
-    if (req.user.role === 'admin') {
-      return res.status(403).json({ message: 'Admins cannot report posts' });
-    }
-
     const { reason } = req.body;
     const post = await Post.findById(req.params.id);
     if (!post) {
@@ -378,23 +374,34 @@ const reportPost = async (req, res) => {
       (r) => r.user.toString() === req.user._id.toString()
     );
     if (!alreadyReported) {
+      const cleanReason = (reason || 'Inappropriate content').trim();
       post.reports.push({
         user: req.user._id,
-        reason: (reason || 'Inappropriate content').trim(),
+        reason: cleanReason,
       });
       await post.save();
+
+      await issueReportAlert({
+        app: req.app,
+        recipientId: post.author,
+        reporterId: req.user._id,
+        entityId: post._id,
+        kind: 'post',
+        preview: post.content,
+        reason: cleanReason,
+      });
     }
 
     res.json({ message: 'Post reported for moderation review' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get posts by a specific user
 // @route   GET /api/posts/user/:userId
 // @access  Private
-const getPostsByUser = async (req, res) => {
+const getPostsByUser = async (req, res, next) => {
   try {
     const posts = await Post.find({ author: req.params.userId })
       .populate(POPULATE_POST)
@@ -402,7 +409,7 @@ const getPostsByUser = async (req, res) => {
 
     res.json(posts);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

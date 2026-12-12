@@ -23,6 +23,7 @@ import {
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import SharePostModal from '../components/SharePostModal';
+import ErrorBanner from '../components/ErrorBanner';
 
 const typeColors = {
   help: '#ff4d6d',
@@ -236,8 +237,7 @@ const PostModal = ({ post, user, profileRole, onClose, onPrev, onNext, hasPrev, 
             >
               <Share2 size={15} /> Share
             </button>
-            {user?.role !== 'admin' &&
-              post.author?._id !== user?._id &&
+            {post.author?._id !== user?._id &&
               post.author?.role !== 'admin' &&
               profileRole !== 'admin' && (
               <button
@@ -249,6 +249,7 @@ const PostModal = ({ post, user, profileRole, onClose, onPrev, onNext, hasPrev, 
                   try {
                     await API.post(`/posts/${post._id}/report`, { reason: 'Reported from profile' });
                     setReportedOk(true);
+                    window.dispatchEvent(new Event('localconnect:notifications-updated'));
                   } catch (err) {
                     console.error(err);
                   } finally {
@@ -299,6 +300,7 @@ const UserProfile = () => {
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [modalIndex, setModalIndex] = useState(null);
   const [banning, setBanning] = useState(false);
+  const [fetchError, setFetchError] = useState('');
 
   const handleToggleBan = async () => {
     if (!profile?._id || banning) return;
@@ -313,23 +315,28 @@ const UserProfile = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const { data: userProfile } = await API.get(`/auth/users/${id}`);
-        setProfile(userProfile);
+  const fetchData = async () => {
+    setLoading(true);
+    setFetchError('');
+    try {
+      const { data: userProfile } = await API.get(`/auth/users/${id}`);
+      setProfile(userProfile);
 
-        setLoadingPosts(true);
-        const { data: userPosts } = await API.get(`/posts/user/${id}`);
-        setPosts(userPosts);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-        setLoadingPosts(false);
+      setLoadingPosts(true);
+      const { data: userPosts } = await API.get(`/posts/user/${id}`);
+      setPosts(userPosts);
+    } catch (err) {
+      console.error(err);
+      if (err?.response?.status !== 404 && err?.response?.status !== 400) {
+        setFetchError(err.friendlyMessage || 'Could not load profile. Please try again.');
       }
-    };
+    } finally {
+      setLoading(false);
+      setLoadingPosts(false);
+    }
+  };
+
+  useEffect(() => {
     fetchData();
   }, [id]);
 
@@ -339,6 +346,17 @@ const UserProfile = () => {
         <div className="page-loader">
           <div className="spinner"></div>
         </div>
+      </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="gz-profile-page">
+        <button type="button" className="gz-back-pill" onClick={() => navigate(-1)}>
+          <ArrowLeft size={16} /> Back
+        </button>
+        <ErrorBanner message={fetchError} onRetry={fetchData} />
       </div>
     );
   }

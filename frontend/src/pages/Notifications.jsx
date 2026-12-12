@@ -6,30 +6,36 @@ import {
   MessageCircle,
   AlertCircle,
   AlertTriangle,
+  Flag,
   Send,
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import API from '../api';
+import ErrorBanner from '../components/ErrorBanner';
 
 const iconMap = {
   like: <Heart size={16} className="notif-icon-like" />,
   comment: <MessageCircle size={16} className="notif-icon-comment" />,
   message: <Send size={16} className="notif-icon-message" />,
   warning: <AlertTriangle size={16} className="notif-icon-warning" />,
+  report: <Flag size={16} className="notif-icon-report" />,
   default: <AlertCircle size={16} />,
 };
 
 const Notifications = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   const fetchNotifications = useCallback(async () => {
+    setFetchError('');
     try {
       const { data } = await API.get('/notifications');
       setNotifications((data || []).filter((n) => n.type !== 'message'));
     } catch (err) {
       console.error(err);
+      setFetchError(err.friendlyMessage || 'Could not load alerts. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -118,6 +124,8 @@ const Notifications = () => {
         <div className="page-loader">
           <div className="spinner"></div>
         </div>
+      ) : fetchError ? (
+        <ErrorBanner message={fetchError} onRetry={fetchNotifications} />
       ) : notifications.length === 0 ? (
         <div className="gz-empty-drops">
           <Sparkles size={38} strokeWidth={1.3} />
@@ -130,7 +138,9 @@ const Notifications = () => {
             <Link
               key={notif._id}
               to={getNotifLink(notif)}
-              className={`notif-item gz-notif-card ${notif.type === 'warning' ? 'warning-card' : ''} ${!notif.read ? 'unread' : ''}`}
+              className={`notif-item gz-notif-card ${
+                notif.type === 'warning' || notif.type === 'report' ? 'warning-card' : ''
+              } ${!notif.read ? 'unread' : ''}`}
               style={{ textDecoration: 'none', color: 'inherit' }}
               onClick={() => handleNotificationClick(notif)}
             >
@@ -142,6 +152,11 @@ const Notifications = () => {
                   <p>
                     <strong>Admin Warning:</strong>{' '}
                     {notif.message || 'Your post was removed for violating community guidelines.'}
+                  </p>
+                ) : notif.type === 'report' ? (
+                  <p>
+                    <strong>Report Alert:</strong>{' '}
+                    {notif.message || 'Your post has been reported for moderation review.'}
                   </p>
                 ) : (
                   <p>

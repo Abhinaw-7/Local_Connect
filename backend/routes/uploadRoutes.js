@@ -5,6 +5,14 @@ const path = require('path');
 const multer = require('multer');
 const ImageKit = require('imagekit');
 const { protect } = require('../middlewares/authMiddleware');
+const { createRateLimiter } = require('../middlewares/rateLimitMiddleware');
+
+const uploadLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  prefix: 'upload',
+  message: 'Too many file uploads. Please wait a few minutes and try again.',
+});
 
 const hasImageKitConfig = () => {
   const { IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT } = process.env;
@@ -93,7 +101,7 @@ const mediaUpload = multer({
 // @route POST /api/upload
 // @desc Upload a single image to ImageKit (or local uploads fallback)
 // @access Private
-router.post('/', protect, upload.single('image'), async (req, res) => {
+router.post('/', protect, uploadLimiter, upload.single('image'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No file uploaded' });
@@ -102,15 +110,14 @@ router.post('/', protect, upload.single('image'), async (req, res) => {
     const result = await uploadSingleOrLocal(req.file, req, '/localconnect');
     res.json(result);
   } catch (error) {
-    console.error('Upload error:', error);
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 });
 
 // @route POST /api/upload/media
 // @desc Upload image, audio, or video for messages
 // @access Private
-router.post('/media', protect, mediaUpload.single('media'), async (req, res) => {
+router.post('/media', protect, uploadLimiter, mediaUpload.single('media'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No media file uploaded' });
@@ -126,15 +133,14 @@ router.post('/media', protect, mediaUpload.single('media'), async (req, res) => 
       originalName: req.file.originalname,
     });
   } catch (error) {
-    console.error('Media upload error:', error);
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 });
 
 // @route POST /api/upload/multiple
 // @desc Upload multiple images to ImageKit (or local uploads fallback)
 // @access Private
-router.post('/multiple', protect, upload.array('images', 5), async (req, res) => {
+router.post('/multiple', protect, uploadLimiter, upload.array('images', 5), async (req, res, next) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ message: 'No files uploaded' });
@@ -147,8 +153,7 @@ router.post('/multiple', protect, upload.array('images', 5), async (req, res) =>
 
     res.json({ urls });
   } catch (error) {
-    console.error('Upload error:', error);
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 });
 

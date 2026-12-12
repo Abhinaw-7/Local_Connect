@@ -5,11 +5,14 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const http = require('http');
 const path = require('path');
+const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 const connectDB = require('./config/db');
 const User = require('./models/User');
 const Message = require('./models/Message');
 const { startBannedUserCleanupScheduler } = require('./utils/bannedCleanup');
+const { createRateLimiter } = require('./middlewares/rateLimitMiddleware');
+const { requireDbConnection } = require('./middlewares/validateMiddleware');
 
 // Load env vars
 dotenv.config();
@@ -24,9 +27,13 @@ const server = http.createServer(app);
 
 // for uptime robot on health
 app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "OK",
-    message: "Local Connect backend is running",
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? "OK" : "DEGRADED",
+    db: dbReady ? "connected" : "disconnected",
+    message: dbReady
+      ? "Local Connect backend is running"
+      : "Service temporarily unavailable — database reconnecting",
     uptime: process.uptime(),
     timestamp: new Date().toISOString()
   });
@@ -44,11 +51,11 @@ const io = new Server(server, {
 app.set('io', io); // Make io accessible in routes/controllers
 
 // Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cors());
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(
   '/uploads',
   express.static(path.join(__dirname, 'uploads'), {
@@ -62,8 +69,18 @@ app.use(
 
 // Basic Route
 app.get('/', (req, res) => {
-  res.send('LocalConnect API is running...');
+  res.json({ status: 'OK', message: 'LocalConnect API is running...' });
 });
+
+const apiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 240,
+  prefix: 'api',
+  message: 'Too many requests from this IP. Please try again in a minute.',
+});
+
+// Apply rate limiting and database readiness checks to all API endpoints
+app.use('/api', apiLimiter, requireDbConnection);
 
 // Define Routes
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -234,3 +251,27 @@ const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });
+
+server.on('error', (err) => {
+  console.error(`[Server] Listener error: ${err.message}`);
+});
+
+process.on('unhandledRejection', (reason) => {
+  const msg = reason instanceof Error ? reason.message : String(reason);
+  console.error(`[Process] Unhandled Rejection: ${msg}`);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error(`[Process] Uncaught Exception: ${err.message}`);
+  if (err.stack) console.error(err.stack);
+});
+
+const gracefulShutdown = (signal) => {
+  console.log(`[Process] ${signal} received. Closing server gracefully...`);
+  server.close(() => {
+    mongoose.connection.close(false).finally(() => process.exit(0));
+  });
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

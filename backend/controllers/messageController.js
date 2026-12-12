@@ -5,7 +5,7 @@ const User = require('../models/User');
 // @desc    Send a message
 // @route   POST /api/messages
 // @access  Private
-const sendMessage = async (req, res) => {
+const sendMessage = async (req, res, next) => {
   try {
     const {
       receiverId,
@@ -123,14 +123,14 @@ const sendMessage = async (req, res) => {
 
     res.status(201).json(populatedMessage);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get conversation with a user
 // @route   GET /api/messages/:userId
 // @access  Private
-const getMessages = async (req, res) => {
+const getMessages = async (req, res, next) => {
   try {
     const messages = await Message.find({
       $or: [
@@ -154,14 +154,14 @@ const getMessages = async (req, res) => {
 
     res.json(messages);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get all conversations (latest message per user)
 // @route   GET /api/messages/conversations/all
 // @access  Private
-const getConversations = async (req, res) => {
+const getConversations = async (req, res, next) => {
   try {
     // Aggregation to find users this user has chatted with
     const conversations = await Message.aggregate([
@@ -230,14 +230,14 @@ const getConversations = async (req, res) => {
 
     res.json(conversations);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get all call logs for the current user
 // @route   GET /api/messages/calls/all
 // @access  Private
-const getCallLogs = async (req, res) => {
+const getCallLogs = async (req, res, next) => {
   try {
     const calls = await Message.find({
       $or: [{ sender: req.user._id }, { receiver: req.user._id }],
@@ -251,14 +251,14 @@ const getCallLogs = async (req, res) => {
 
     res.json(calls);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Delete a single message (for me or for everyone)
 // @route   DELETE /api/messages/:messageId
 // @access  Private
-const deleteMessage = async (req, res) => {
+const deleteMessage = async (req, res, next) => {
   try {
     const mode = req.body?.mode || req.query?.mode || 'me';
     const message = await Message.findById(req.params.messageId);
@@ -312,14 +312,14 @@ const deleteMessage = async (req, res) => {
 
     res.json({ message: 'Message deleted for you', messageId: message._id, mode: 'me' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Clear entire chat history with a user (for current user)
 // @route   DELETE /api/messages/conversation/:userId
 // @access  Private
-const clearConversation = async (req, res) => {
+const clearConversation = async (req, res, next) => {
   try {
     await Message.updateMany(
       {
@@ -335,14 +335,14 @@ const clearConversation = async (req, res) => {
 
     res.json({ message: 'Chat history cleared', userId: req.params.userId });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Mark messages from a user as read
 // @route   PUT /api/messages/read/:userId
 // @access  Private
-const markMessagesAsRead = async (req, res) => {
+const markMessagesAsRead = async (req, res, next) => {
   try {
     const result = await Message.updateMany(
       {
@@ -364,14 +364,14 @@ const markMessagesAsRead = async (req, res) => {
 
     res.json({ updated: result.modifiedCount });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Toggle emoji reaction on a message
 // @route   POST /api/messages/:messageId/react
 // @access  Private
-const reactToMessage = async (req, res) => {
+const reactToMessage = async (req, res, next) => {
   try {
     const { emoji } = req.body;
     if (!emoji) {
@@ -415,14 +415,14 @@ const reactToMessage = async (req, res) => {
 
     res.json({ messageId: message._id, reactions: message.reactions });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Clear all call logs for current user
 // @route   DELETE /api/messages/calls/clear
 // @access  Private
-const clearCallLogs = async (req, res) => {
+const clearCallLogs = async (req, res, next) => {
   try {
     await Message.updateMany(
       {
@@ -436,14 +436,14 @@ const clearCallLogs = async (req, res) => {
 
     res.json({ message: 'Call history cleared' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get peer chat status (lastSeen & block state)
 // @route   GET /api/messages/peer/:userId
 // @access  Private
-const getChatPeerInfo = async (req, res) => {
+const getChatPeerInfo = async (req, res, next) => {
   try {
     const [currentUser, peerUser] = await Promise.all([
       User.findById(req.user._id).select('blockedUsers'),
@@ -467,14 +467,14 @@ const getChatPeerInfo = async (req, res) => {
       hasBlockedMe: Boolean(hasBlockedMe),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Toggle block/unblock a user
 // @route   POST /api/messages/block/:userId
 // @access  Private
-const toggleBlockUser = async (req, res) => {
+const toggleBlockUser = async (req, res, next) => {
   try {
     const targetId = req.params.userId;
     if (targetId.toString() === req.user._id.toString()) {
@@ -504,7 +504,7 @@ const toggleBlockUser = async (req, res) => {
 
     res.json({ blocked: !alreadyBlocked });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

@@ -31,7 +31,7 @@ const Login = () => {
       await login(email, password);
       navigate(fromPath, { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      setError(err.friendlyMessage || err.response?.data?.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
     }

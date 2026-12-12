@@ -1,11 +1,11 @@
 const MarketplaceItem = require('../models/MarketplaceItem');
 const User = require('../models/User');
-const { issueAdminRemovalWarning } = require('../utils/moderationWarning');
+const { issueAdminRemovalWarning, issueReportAlert } = require('../utils/moderationWarning');
 
 // @desc    List a new item
 // @route   POST /api/marketplace
 // @access  Private
-const createItem = async (req, res) => {
+const createItem = async (req, res, next) => {
   try {
     const { title, description, price, images, category, location, negotiable } = req.body;
 
@@ -22,14 +22,14 @@ const createItem = async (req, res) => {
 
     res.status(201).json(newItem);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get all nearby marketplace items (local-first with fallback)
 // @route   GET /api/marketplace
 // @access  Private
-const getItems = async (req, res) => {
+const getItems = async (req, res, next) => {
   try {
     const { category, city, area, pincode, search } = req.query;
 
@@ -100,14 +100,14 @@ const getItems = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json({ items: allItems, scope: 'all', location: null });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get item details
 // @route   GET /api/marketplace/:id
 // @access  Private
-const getItemById = async (req, res) => {
+const getItemById = async (req, res, next) => {
   try {
     const item = await MarketplaceItem.findById(req.params.id)
       .populate('seller', 'name username profilePhoto phone location role');
@@ -118,14 +118,14 @@ const getItemById = async (req, res) => {
 
     res.json(item);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Update item status (available / reserved / sold)
 // @route   PUT /api/marketplace/:id
 // @access  Private
-const updateItemStatus = async (req, res) => {
+const updateItemStatus = async (req, res, next) => {
   try {
     const { status, negotiable } = req.body;
     const item = await MarketplaceItem.findById(req.params.id);
@@ -148,14 +148,14 @@ const updateItemStatus = async (req, res) => {
 
     res.json(updatedItem);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Delete marketplace item
 // @route   DELETE /api/marketplace/:id
 // @access  Private
-const deleteItem = async (req, res) => {
+const deleteItem = async (req, res, next) => {
   try {
     const item = await MarketplaceItem.findById(req.params.id);
 
@@ -186,14 +186,14 @@ const deleteItem = async (req, res) => {
 
     res.json({ message: 'Item removed', warned: isAdminRemoval });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get all marketplace items listed by a specific user
 // @route   GET /api/marketplace/user/:id
 // @access  Private
-const getItemsByUser = async (req, res) => {
+const getItemsByUser = async (req, res, next) => {
   try {
     const items = await MarketplaceItem.find({ seller: req.params.id })
       .populate('seller', 'name username profilePhoto role')
@@ -201,14 +201,14 @@ const getItemsByUser = async (req, res) => {
 
     res.json(items);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Toggle save/bookmark marketplace item
 // @route   POST /api/marketplace/:id/save
 // @access  Private
-const toggleSaveItem = async (req, res) => {
+const toggleSaveItem = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('savedItems');
     const itemId = req.params.id;
@@ -223,14 +223,14 @@ const toggleSaveItem = async (req, res) => {
     await user.save();
     res.json({ saved: !isSaved, savedItems: user.savedItems });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get saved marketplace items for current user
 // @route   GET /api/marketplace/saved
 // @access  Private
-const getSavedItems = async (req, res) => {
+const getSavedItems = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('savedItems');
     const items = await MarketplaceItem.find({ _id: { $in: user?.savedItems || [] } })
@@ -238,19 +238,15 @@ const getSavedItems = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(items);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Report a marketplace item
 // @route   POST /api/marketplace/:id/report
 // @access  Private
-const reportItem = async (req, res) => {
+const reportItem = async (req, res, next) => {
   try {
-    if (req.user.role === 'admin') {
-      return res.status(403).json({ message: 'Admins cannot report listings' });
-    }
-
     const { reason } = req.body;
     const item = await MarketplaceItem.findById(req.params.id);
     if (!item) {
@@ -270,16 +266,27 @@ const reportItem = async (req, res) => {
       (r) => r.user.toString() === req.user._id.toString()
     );
     if (!alreadyReported) {
+      const cleanReason = (reason || 'Inappropriate listing').trim();
       item.reports.push({
         user: req.user._id,
-        reason: (reason || 'Inappropriate listing').trim(),
+        reason: cleanReason,
       });
       await item.save();
+
+      await issueReportAlert({
+        app: req.app,
+        recipientId: item.seller,
+        reporterId: req.user._id,
+        entityId: item._id,
+        kind: 'item',
+        preview: item.title || item.description,
+        reason: cleanReason,
+      });
     }
 
     res.json({ message: 'Listing reported for moderation review' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

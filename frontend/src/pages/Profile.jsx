@@ -34,6 +34,7 @@ import { useTheme } from '../context/ThemeContext';
 import API from '../api';
 import ImageUpload from '../components/ImageUpload';
 import SharePostModal from '../components/SharePostModal';
+import ErrorBanner from '../components/ErrorBanner';
 
 const typeColors = {
   help: '#ff4d6d',
@@ -306,6 +307,8 @@ const Profile = () => {
   const [savedItems, setSavedItems] = useState([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [loadingSaved, setLoadingSaved] = useState(false);
+  const [postsError, setPostsError] = useState('');
+  const [savedError, setSavedError] = useState('');
   const [profileTab, setProfileTab] = useState('drops'); // 'drops' | 'saved'
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -320,6 +323,21 @@ const Profile = () => {
     const saved = localStorage.getItem('localconnect_profile_vibe');
     return VIBE_OPTIONS.find((v) => v.id === saved) || VIBE_OPTIONS[0];
   });
+
+  const fetchUserPosts = async () => {
+    if (!user?._id) return;
+    setLoadingPosts(true);
+    setPostsError('');
+    try {
+      const { data } = await API.get(`/posts/user/${user._id}`);
+      setPosts(data);
+    } catch (err) {
+      console.error(err);
+      setPostsError(err.friendlyMessage || 'Could not load your posts. Please try again.');
+    } finally {
+      setLoadingPosts(false);
+    }
+  };
 
   useEffect(() => {
     const fetchFreshProfile = async () => {
@@ -342,17 +360,6 @@ const Profile = () => {
       }
     };
 
-    const fetchUserPosts = async () => {
-      try {
-        const { data } = await API.get(`/posts/user/${user._id}`);
-        setPosts(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoadingPosts(false);
-      }
-    };
-
     if (user?._id) {
       fetchFreshProfile();
       fetchUserPosts();
@@ -361,6 +368,7 @@ const Profile = () => {
 
   const fetchSavedData = async () => {
     setLoadingSaved(true);
+    setSavedError('');
     try {
       const [postsRes, itemsRes] = await Promise.all([
         API.get('/posts/saved'),
@@ -370,6 +378,7 @@ const Profile = () => {
       setSavedItems(itemsRes.data || []);
     } catch (err) {
       console.error(err);
+      setSavedError(err.friendlyMessage || 'Could not load saved items. Please try again.');
     } finally {
       setLoadingSaved(false);
     }
@@ -403,7 +412,7 @@ const Profile = () => {
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 2500);
     } catch (err) {
-      setError(err.response?.data?.message || 'Update failed');
+      setError(err.friendlyMessage || err.response?.data?.message || 'Update failed');
     } finally {
       setSaving(false);
     }
@@ -826,6 +835,11 @@ const Profile = () => {
           <div className="page-loader">
             <div className="spinner" />
           </div>
+        ) : (profileTab === 'saved' ? savedError : postsError) ? (
+          <ErrorBanner
+            message={profileTab === 'saved' ? savedError : postsError}
+            onRetry={profileTab === 'saved' ? fetchSavedData : fetchUserPosts}
+          />
         ) : filteredPosts.length === 0 && (profileTab !== 'saved' || savedItems.length === 0) ? (
           <div className="gz-empty-drops">
             <Sparkles size={40} strokeWidth={1.3} />

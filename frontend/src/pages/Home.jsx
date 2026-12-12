@@ -10,7 +10,6 @@ import {
   X,
   Search,
   BarChart2,
-  AlertTriangle,
   Plus,
 } from 'lucide-react';
 import API from '../api';
@@ -18,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import LocationBanner from '../components/LocationBanner';
 import ImageUpload from '../components/ImageUpload';
+import ErrorBanner from '../components/ErrorBanner';
 
 const postTypes = [
   { id: 'all', label: 'All Drops' },
@@ -48,10 +48,12 @@ const Home = () => {
   const [creating, setCreating] = useState(false);
   const [scope, setScope] = useState('all');
   const [scopeLocation, setScopeLocation] = useState(null);
-  const [dismissedSos, setDismissedSos] = useState(false);
+  const [fetchError, setFetchError] = useState('');
+  const [createError, setCreateError] = useState('');
 
   const fetchPosts = async (searchTerm = search) => {
     setLoading(true);
+    setFetchError('');
     try {
       const params = {};
       if (filterType !== 'all') params.type = filterType;
@@ -62,6 +64,7 @@ const Home = () => {
       setScopeLocation(data.location || null);
     } catch (err) {
       console.error(err);
+      setFetchError(err.friendlyMessage || 'Could not load community posts. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -78,6 +81,7 @@ const Home = () => {
     e.preventDefault();
     if (!newPost.content.trim()) return;
     setCreating(true);
+    setCreateError('');
     try {
       const payload = { ...newPost };
       if (showPollBuilder) {
@@ -95,6 +99,7 @@ const Home = () => {
       fetchPosts(search);
     } catch (err) {
       console.error(err);
+      setCreateError(err.friendlyMessage || 'Could not publish your post. Please try again.');
     } finally {
       setCreating(false);
     }
@@ -108,7 +113,6 @@ const Home = () => {
     setPosts((prev) => prev.map((p) => (p._id === postId ? { ...p, ...updates } : p)));
   };
 
-  const criticalPosts = posts.filter((p) => p.urgency === 'critical');
   const scopeInfo = scopeLabels[scope] || scopeLabels.all;
 
   return (
@@ -137,33 +141,6 @@ const Home = () => {
         </button>
       </div>
 
-      {/* Pinned Critical SOS Block Alert */}
-      {!dismissedSos && criticalPosts.length > 0 && (
-        <div className="gz-sos-banner">
-          <div className="gz-sos-left">
-            <span className="gz-sos-badge">
-              <AlertTriangle size={14} /> URGENT BLOCK ALERT
-            </span>
-            <p>{criticalPosts[0].content}</p>
-            <small>
-              Posted by{' '}
-              {criticalPosts[0].author?.username
-                ? `@${criticalPosts[0].author.username}`
-                : criticalPosts[0].author?.name || 'Neighbor'}
-              {criticalPosts.length > 1 ? ` · +${criticalPosts.length - 1} more urgent` : ''}
-            </small>
-          </div>
-          <button
-            type="button"
-            className="gz-search-clear"
-            onClick={() => setDismissedSos(true)}
-            title="Dismiss banner"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
       {showCreate && (
         <form className="create-post-card gz-composer-card" onSubmit={handleCreatePost}>
           <div className="gz-composer-top">
@@ -174,6 +151,7 @@ const Home = () => {
                 : 'Drop something for your neighbors'}
             </span>
           </div>
+          {createError && <ErrorBanner message={createError} />}
           <textarea
             placeholder="Spill the tea, ask a question, or shout out an event..."
             value={newPost.content}
@@ -327,6 +305,8 @@ const Home = () => {
             </div>
           ))}
         </div>
+      ) : fetchError ? (
+        <ErrorBanner message={fetchError} onRetry={() => fetchPosts(search)} />
       ) : posts.length === 0 ? (
         <div className="gz-empty-drops">
           <Sparkles size={38} strokeWidth={1.3} />

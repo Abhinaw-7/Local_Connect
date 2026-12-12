@@ -12,20 +12,21 @@ const {
   reportItem,
 } = require('../controllers/marketplaceController');
 const { protect } = require('../middlewares/authMiddleware');
+const { validateObjectId, validateMarketplaceBody } = require('../middlewares/validateMiddleware');
 
 router.get('/saved', protect, getSavedItems);
-router.get('/user/:id', protect, getItemsByUser);
+router.get('/user/:id', protect, validateObjectId('id'), getItemsByUser);
 
 router.route('/')
-  .post(protect, createItem)
+  .post(protect, validateMarketplaceBody, createItem)
   .get(protect, getItems);
 
 router.route('/:id')
-  .get(protect, getItemById)
-  .put(protect, updateItemStatus)
-  .delete(protect, deleteItem);
+  .get(protect, validateObjectId('id'), getItemById)
+  .put(protect, validateObjectId('id'), updateItemStatus)
+  .delete(protect, validateObjectId('id'), deleteItem);
 
-router.post('/:id/save', protect, toggleSaveItem);
-router.post('/:id/report', protect, reportItem);
+router.post('/:id/save', protect, validateObjectId('id'), toggleSaveItem);
+router.post('/:id/report', protect, validateObjectId('id'), reportItem);
 
 module.exports = router;

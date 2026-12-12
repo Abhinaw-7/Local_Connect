@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import CallModal from './components/CallModal';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import ServiceStatusBanner from './components/ServiceStatusBanner';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Home from './pages/Home';
@@ -15,6 +16,7 @@ import Notifications from './pages/Notifications';
 import People from './pages/People';
 import UserProfile from './pages/UserProfile';
 import Admin from './pages/Admin';
+import NotFound from './pages/NotFound';
 
 const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -32,6 +34,7 @@ function App() {
       <AuthProvider>
         <CallProvider>
           <BrowserRouter>
+            <ServiceStatusBanner />
             <CallModal />
             <Routes>
               <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
@@ -52,7 +55,7 @@ function App() {
                 <Route path="/user/:id" element={<UserProfile />} />
                 <Route path="/admin" element={<Admin />} />
               </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
         </CallProvider>

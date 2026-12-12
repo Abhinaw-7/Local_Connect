@@ -11,7 +11,7 @@ const generateToken = (id) => {
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
-const registerUser = async (req, res) => {
+const registerUser = async (req, res, next) => {
   try {
     const { name, email, password, location, username } = req.body;
 
@@ -53,14 +53,14 @@ const registerUser = async (req, res) => {
       res.status(400).json({ message: 'Invalid user data' });
     }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Authenticate user & get token
 // @route   POST /api/auth/login
 // @access  Public
-const loginUser = async (req, res) => {
+const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
@@ -92,14 +92,14 @@ const loginUser = async (req, res) => {
       res.status(401).json({ message: 'Invalid email or password' });
     }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get user profile
 // @route   GET /api/auth/me
 // @access  Private
-const getUserProfile = async (req, res) => {
+const getUserProfile = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('-password');
     if (user) {
@@ -108,14 +108,14 @@ const getUserProfile = async (req, res) => {
       res.status(404).json({ message: 'User not found' });
     }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Update user profile
 // @route   PUT /api/auth/profile
 // @access  Private
-const updateUserProfile = async (req, res) => {
+const updateUserProfile = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
 
@@ -156,14 +156,14 @@ const updateUserProfile = async (req, res) => {
       res.status(404).json({ message: 'User not found' });
     }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get all community users (filtered by search — name, username, city, area, pincode)
 // @route   GET /api/auth/users
 // @access  Private
-const getAllCommunityUsers = async (req, res) => {
+const getAllCommunityUsers = async (req, res, next) => {
   try {
     const rawSearch = (req.query.search || '').trim().replace(/^@+/, '');
     let query = { _id: { $ne: req.user._id } };
@@ -190,14 +190,14 @@ const getAllCommunityUsers = async (req, res) => {
 
     res.json(users);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get user by ID
 // @route   GET /api/auth/users/:id
 // @access  Private
-const getUserById = async (req, res) => {
+const getUserById = async (req, res, next) => {
   try {
     const user = await User.findById(req.params.id).select('-password');
     if (user) {
@@ -206,20 +206,20 @@ const getUserById = async (req, res) => {
       res.status(404).json({ message: 'User not found' });
     }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Check username availability
 // @route   GET /api/auth/check-username/:username
 // @access  Public
-const checkUsernameAvailability = async (req, res) => {
+const checkUsernameAvailability = async (req, res, next) => {
   try {
     const { username } = req.params;
     const user = await User.findOne({ username });
     res.json({ available: !user });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

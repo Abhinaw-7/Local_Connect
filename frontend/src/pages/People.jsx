@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, MapPin, MessageCircle, Users, Zap, Globe, X, Ban, CheckCircle2 } from 'lucide-react';
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
+import ErrorBanner from '../components/ErrorBanner';
 
 const People = () => {
   const { user: currentUser } = useAuth();
@@ -11,6 +12,8 @@ const People = () => {
   const [search, setSearch] = useState('');
   const [scopeFilter, setScopeFilter] = useState('all'); // 'all' | 'block' | 'outside'
   const [banningId, setBanningId] = useState('');
+  const [fetchError, setFetchError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -21,6 +24,7 @@ const People = () => {
 
   const fetchUsers = async (term = '') => {
     setLoading(true);
+    setFetchError('');
     try {
       const { data } = await API.get('/auth/users', {
         params: term.trim() ? { search: term.trim() } : {},
@@ -28,6 +32,7 @@ const People = () => {
       setUsers(data);
     } catch (err) {
       console.error(err);
+      setFetchError(err.friendlyMessage || 'Could not load community directory. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -36,6 +41,7 @@ const People = () => {
   const handleToggleBan = async (userId) => {
     if (!userId || banningId) return;
     setBanningId(userId);
+    setActionError('');
     try {
       const { data } = await API.put(`/admin/users/${userId}/ban`);
       setUsers((prev) =>
@@ -43,6 +49,7 @@ const People = () => {
       );
     } catch (err) {
       console.error(err);
+      setActionError(err.friendlyMessage || 'Could not update user status. Please try again.');
     } finally {
       setBanningId('');
     }
@@ -127,10 +134,14 @@ const People = () => {
         ))}
       </div>
 
+      {actionError && <ErrorBanner message={actionError} />}
+
       {loading ? (
         <div className="page-loader">
           <div className="spinner"></div>
         </div>
+      ) : fetchError ? (
+        <ErrorBanner message={fetchError} onRetry={() => fetchUsers(search)} />
       ) : sortedUsers.length === 0 ? (
         <div className="gz-empty-drops">
           <Users size={38} strokeWidth={1.3} />

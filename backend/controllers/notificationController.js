@@ -3,7 +3,7 @@ const Notification = require('../models/Notification');
 // @desc    Get user notifications
 // @route   GET /api/notifications
 // @access  Private
-const getNotifications = async (req, res) => {
+const getNotifications = async (req, res, next) => {
   try {
     const notifications = await Notification.find({
       recipient: req.user._id,
@@ -14,14 +14,14 @@ const getNotifications = async (req, res) => {
 
     res.json(notifications);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Mark all notifications as read
 // @route   PUT /api/notifications/read
 // @access  Private
-const markAsRead = async (req, res) => {
+const markAsRead = async (req, res, next) => {
   try {
     await Notification.updateMany(
       { recipient: req.user._id, read: false },
@@ -30,14 +30,14 @@ const markAsRead = async (req, res) => {
 
     res.json({ message: 'Notifications marked as read' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Mark specific notification as read (and others from same sender if it's a message)
 // @route   PUT /api/notifications/:id/read
 // @access  Private
-const markSingleAsRead = async (req, res) => {
+const markSingleAsRead = async (req, res, next) => {
   try {
     const notification = await Notification.findById(req.params.id);
 
@@ -68,7 +68,7 @@ const markSingleAsRead = async (req, res) => {
 
     res.json({ message: 'Notification(s) marked as read' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

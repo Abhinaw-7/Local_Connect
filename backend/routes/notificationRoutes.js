@@ -6,6 +6,7 @@ const {
   markSingleAsRead,
 } = require('../controllers/notificationController');
 const { protect } = require('../middlewares/authMiddleware');
+const { validateObjectId } = require('../middlewares/validateMiddleware');
 
 router.route('/')
   .get(protect, getNotifications);
@@ -14,6 +15,6 @@ router.route('/read')
   .put(protect, markAsRead);
 
 router.route('/:id/read')
-  .put(protect, markSingleAsRead);
+  .put(protect, validateObjectId('id'), markSingleAsRead);
 
 module.exports = router;

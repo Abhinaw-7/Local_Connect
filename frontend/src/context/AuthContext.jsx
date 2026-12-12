@@ -28,21 +28,26 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('user', JSON.stringify(merged));
         setUser(merged);
       } catch (err) {
-        if (err?.response?.status === 403 && err?.response?.data?.banned) {
+        const status = err?.response?.status;
+        if ((status === 403 && err?.response?.data?.banned) || status === 401) {
           localStorage.removeItem('user');
           setUser(null);
         }
-        // keep stored session if offline/transient error
+        // keep stored session if offline/503 transient error
       }
     };
     syncFreshUser();
 
-    const handleBanned = () => {
+    const handleSessionCleared = () => {
       localStorage.removeItem('user');
       setUser(null);
     };
-    window.addEventListener('localconnect:banned', handleBanned);
-    return () => window.removeEventListener('localconnect:banned', handleBanned);
+    window.addEventListener('localconnect:banned', handleSessionCleared);
+    window.addEventListener('localconnect:unauthorized', handleSessionCleared);
+    return () => {
+      window.removeEventListener('localconnect:banned', handleSessionCleared);
+      window.removeEventListener('localconnect:unauthorized', handleSessionCleared);
+    };
   }, []);
 
   const login = async (email, password) => {

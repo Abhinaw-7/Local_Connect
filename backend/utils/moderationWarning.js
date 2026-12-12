@@ -54,6 +54,7 @@ const issueAdminRemovalWarning = async ({
   if (io) {
     io.to(recipientId.toString()).emit('admin_warning', {
       _id: notification._id,
+      recipientId: recipientId.toString(),
       type: 'warning',
       kind,
       message,
@@ -65,4 +66,53 @@ const issueAdminRemovalWarning = async ({
   return notification;
 };
 
-module.exports = { issueAdminRemovalWarning };
+/**
+ * Sends a private report alert notification & live Socket.io event strictly to the owner
+ * whose post or marketplace listing was reported (never broadcast to other users).
+ */
+const issueReportAlert = async ({
+  app,
+  recipientId,
+  reporterId,
+  entityId,
+  kind = 'post',
+  preview = '',
+  reason = '',
+}) => {
+  if (!recipientId || !reporterId || recipientId.toString() === reporterId.toString()) {
+    return null;
+  }
+
+  const itemLabel = kind === 'item' ? 'marketplace listing' : 'post';
+  const snippet = (preview || '').trim().replace(/\s+/g, ' ').slice(0, 70);
+  const quotedSnippet = snippet
+    ? ` ("${snippet}${preview && preview.trim().length > 70 ? '...' : ''}")`
+    : '';
+  const cleanReason = (reason || '').trim();
+  const reasonPart = cleanReason ? ` Reason: ${cleanReason}.` : '';
+  const message = `Your ${itemLabel}${quotedSnippet} has been reported for moderation review.${reasonPart}`;
+
+  const notification = await Notification.create({
+    recipient: recipientId,
+    sender: null,
+    type: 'report',
+    message,
+    entityId,
+  });
+
+  const io = app?.get('io');
+  if (io) {
+    io.to(recipientId.toString()).emit('report_alert', {
+      _id: notification._id,
+      recipientId: recipientId.toString(),
+      type: 'report',
+      kind,
+      message,
+      createdAt: notification.createdAt ? notification.createdAt.toISOString() : new Date().toISOString(),
+    });
+  }
+
+  return notification;
+};
+
+module.exports = { issueAdminRemovalWarning, issueReportAlert };

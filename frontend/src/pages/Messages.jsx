@@ -39,6 +39,7 @@ import {
 import API from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useCall } from '../context/CallContext';
+import ErrorBanner from '../components/ErrorBanner';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -294,6 +295,7 @@ const Messages = () => {
   const [search, setSearch] = useState('');
   const [pendingMedia, setPendingMedia] = useState(null); // { file, type, previewUrl }
   const [chatError, setChatError] = useState('');
+  const [listError, setListError] = useState('');
   const [deleteTargetMsg, setDeleteTargetMsg] = useState(null); // { msg, isSent }
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showClearCallsConfirm, setShowClearCallsConfirm] = useState(false);
@@ -583,11 +585,13 @@ const Messages = () => {
   }, [lastCallMessage, selectedUser?._id]);
 
   const fetchConversations = async () => {
+    setListError('');
     try {
       const { data } = await API.get('/messages/conversations/all');
       setConversations(data);
     } catch (err) {
       console.error(err);
+      setListError(err.friendlyMessage || 'Could not load conversations.');
     } finally {
       setLoading(false);
     }
@@ -606,11 +610,13 @@ const Messages = () => {
 
   const fetchMessages = async (userId) => {
     setLoadingMessages(true);
+    setChatError('');
     try {
       const { data } = await API.get(`/messages/${userId}`);
       setMessages(data);
     } catch (err) {
       console.error(err);
+      setChatError(err.friendlyMessage || 'Failed to load messages. Please try again.');
     } finally {
       setLoadingMessages(false);
     }
@@ -1133,6 +1139,10 @@ const Messages = () => {
           {sidebarTab === 'chats' ? (
             loading ? (
               <div className="spinner-center"><div className="spinner-small"></div></div>
+            ) : listError ? (
+              <div style={{ padding: 12 }}>
+                <ErrorBanner message={listError} onRetry={fetchConversations} />
+              </div>
             ) : (
               <>
                 {filteredConversations.length === 0 && newPeopleMatches.length === 0 ? (

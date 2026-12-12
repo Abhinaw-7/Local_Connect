@@ -5,7 +5,7 @@ const MarketplaceItem = require('../models/MarketplaceItem');
 // @desc    Ban or Unban User
 // @route   PUT /api/admin/users/:id/ban
 // @access  Private/Admin
-const toggleBanUser = async (req, res) => {
+const toggleBanUser = async (req, res, next) => {
   try {
     const user = await User.findById(req.params.id);
 
@@ -46,26 +46,26 @@ const toggleBanUser = async (req, res) => {
 
     res.json({ message: `User status changed to ${user.status}`, user: safeUser });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get All Users (for moderation)
 // @route   GET /api/admin/users
 // @access  Private/Admin
-const getAllUsers = async (req, res) => {
+const getAllUsers = async (req, res, next) => {
   try {
     const users = await User.find({}).select('-password').sort({ createdAt: -1 });
     res.json(users);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get Reported Posts & Listings
 // @route   GET /api/admin/reports
 // @access  Private/Admin
-const getReportedPosts = async (req, res) => {
+const getReportedPosts = async (req, res, next) => {
   try {
     const [posts, items] = await Promise.all([
       Post.find({ 'reports.0': { $exists: true } })
@@ -80,14 +80,14 @@ const getReportedPosts = async (req, res) => {
 
     res.json({ posts, items });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Dismiss reports on a post or listing
 // @route   PUT /api/admin/reports/:id/dismiss
 // @access  Private/Admin
-const dismissPostReports = async (req, res) => {
+const dismissPostReports = async (req, res, next) => {
   try {
     const type = req.query.type || 'post';
     if (type === 'item') {
@@ -107,7 +107,7 @@ const dismissPostReports = async (req, res) => {
     await post.save();
     res.json({ message: 'Reports dismissed', id: post._id });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 

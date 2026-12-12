@@ -93,7 +93,7 @@ const PostCard = ({ post, onDelete, onUpdate }) => {
 
   const isLiked = likes.includes(user?._id);
   const isAuthor = post.author?._id === user?._id;
-  const canReport = user?.role !== 'admin' && !isAuthor && post.author?.role !== 'admin';
+  const canReport = !isAuthor && post.author?.role !== 'admin';
   const isSaved = (user?.savedPosts || []).some((id) => id === post._id);
   const tagColor = typeColors[post.type] || typeColors.general;
 
@@ -179,6 +179,7 @@ const PostCard = ({ post, onDelete, onUpdate }) => {
     try {
       await API.post(`/posts/${post._id}/report`, { reason: finalReason });
       setReportDone(true);
+      window.dispatchEvent(new Event('localconnect:notifications-updated'));
       setTimeout(() => {
         setShowReportModal(false);
         setReportDone(false);
